@@ -1,0 +1,173 @@
+import pygame
+import random
+
+pygame.init()
+
+WIDTH, HEIGHT = 600, 400
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption(" Avoid Bombs Game")
+
+clock = pygame.time.Clock()
+font = pygame.font.SysFont(None, 30)
+
+bg_img = pygame.image.load("bg.jpg")
+bg_img = pygame.transform.scale(bg_img, (WIDTH, HEIGHT))
+
+bomb_img = pygame.image.load("bomb.png")
+bomb_img = pygame.transform.scale(bomb_img, (50, 50))
+
+soldier_img = pygame.image.load("soldier.png")
+soldier_img = pygame.transform.scale(soldier_img, (60, 60))
+
+class GameObject:
+    def __init__(self, x, y, w, h):
+        self.x = x
+        self.y = y
+        self.w = w
+        self.h = h
+
+
+class Player(GameObject):
+    def __init__(self):
+        super().__init__(WIDTH//2, HEIGHT-50, 40, 40)
+        self.speed = 5
+
+    def move(self, keys):
+        if keys[pygame.K_LEFT] and self.x > 0:
+            self.x -= self.speed
+        if keys[pygame.K_RIGHT] and self.x < WIDTH - self.w:
+            self.x += self.speed
+        if keys[pygame.K_UP] and self.y > 0:
+            self.y -= self.speed
+        if keys[pygame.K_DOWN] and self.y < HEIGHT - self.h:
+            self.y += self.speed
+
+    def draw(self):
+        screen.blit(soldier_img, (self.x, self.y))
+
+
+class Enemy(GameObject):
+    def __init__(self):
+        super().__init__(random.randint(0, WIDTH-40), 0, 40, 40)
+        self.base_speed = random.randint(2, 4)
+
+    def move(self, level):
+        self.y += self.base_speed + (level * 0.5)
+
+        if self.y > HEIGHT:
+            self.y = 0
+            self.x = random.randint(0, WIDTH-40)
+
+    def draw(self):
+        screen.blit(bomb_img, (self.x, self.y))
+
+
+class ZigZagEnemy(Enemy):
+    def __init__(self):
+        super().__init__()
+        self.direction = 1
+
+    def move(self, level):
+        self.y += self.base_speed + (level * 0.5)
+        self.x += self.direction * (1 + level * 0.3)
+
+        if self.x <= 0 or self.x >= WIDTH - self.w:
+            self.direction *= -1
+
+        if self.y > HEIGHT:
+            self.y = 0
+            self.x = random.randint(0, WIDTH-40)
+
+
+player = Player()
+enemies = [Enemy() for _ in range(2)]
+zigzag_enemies = []
+
+score = 0
+high_score = 0
+level = 0
+current_level = 0
+game_over = False
+
+running = True
+
+while running:
+    clock.tick(60)
+
+    screen.blit(bg_img, (0, 0))
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r and game_over:
+                score = 0
+                level = 0
+                current_level = 0
+                game_over = False
+                enemies = [Enemy() for _ in range(2)]
+                zigzag_enemies = []
+                player.x = WIDTH//2
+                player.y = HEIGHT-50
+
+    if not game_over:
+        level = score // 1000
+
+        if level > current_level:
+            current_level = level
+
+            if level % 2 == 0 and len(enemies) < 5:
+                enemies.append(Enemy())
+
+            if level == 2:
+                zigzag_enemies.append(ZigZagEnemy())
+
+        keys = pygame.key.get_pressed()
+        player.move(keys)
+
+        for enemy in enemies:
+            enemy.move(level)
+
+        for z in zigzag_enemies:
+            z.move(level)
+
+        player_rect = pygame.Rect(player.x, player.y, player.w, player.h)
+
+        for enemy in enemies + zigzag_enemies:
+            enemy_rect = pygame.Rect(enemy.x, enemy.y, enemy.w, enemy.h)
+            if player_rect.colliderect(enemy_rect):
+                game_over = True
+                if score > high_score:
+                    high_score = score
+
+        score += 1
+
+        player.draw()
+
+        for enemy in enemies:
+            enemy.draw()
+
+        for z in zigzag_enemies:
+            z.draw()
+
+        score_text = font.render(f"Score: {score}", True, (255, 255, 255))
+        level_text = font.render(f"Level: {level}", True, (255, 255, 255))
+
+        screen.blit(score_text, (10, 10))
+        screen.blit(level_text, (10, 30))
+
+    else:
+        text1 = font.render("GAME OVER", True, (255, 0, 0))
+        text2 = font.render(f"Score: {score}", True, (255, 255, 255))
+        text3 = font.render(f"High Score: {high_score}", True, (255, 255, 255))
+        text4 = font.render("Tekan R untuk restart", True, (255, 255, 255))
+
+        screen.blit(text1, (WIDTH//2 - 80, HEIGHT//2 - 60))
+        screen.blit(text2, (WIDTH//2 - 70, HEIGHT//2 - 20))
+        screen.blit(text3, (WIDTH//2 - 90, HEIGHT//2 + 10))
+        screen.blit(text4, (WIDTH//2 - 120, HEIGHT//2 + 40))
+
+    pygame.display.update()
+
+pygame.quit()
